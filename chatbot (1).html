@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NOVA · AI Chat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0c10;
+      --surface:   #13151c;
+      --border:    #1f2130;
+      --accent:    #c8f04a;
+      --accent2:   #4af0c8;
+      --text:      #e8ecf0;
+      --muted:     #6b7280;
+      --user-bg:   #1e2235;
+      --ai-bg:     #151820;
+      --radius:    18px;
+      --font-ui:   'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      overflow: hidden;
+    }
+
+    /* Ambient orbs */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.18;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      background: var(--accent);
+      top: -150px; left: -150px;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: var(--accent2);
+      bottom: -100px; right: -100px;
+    }
+
+    /* ── Layout ── */
+    .shell {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 22px 28px 18px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .logo-ring {
+      width: 42px; height: 42px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(200,240,74,.08);
+      animation: pulse-ring 3s ease-in-out infinite;
+    }
+    @keyframes pulse-ring {
+      0%,100% { box-shadow: 0 0 0 0 rgba(200,240,74,.3); }
+      50%      { box-shadow: 0 0 0 8px rgba(200,240,74,0); }
+    }
+    .logo-ring svg { width: 20px; height: 20px; fill: var(--accent); }
+
+    .header-info h1 {
+      font-family: var(--font-ui);
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: .04em;
+      color: var(--accent);
+    }
+    .header-info p {
+      font-size: .72rem;
+      color: var(--muted);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+
+    .status-dot {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: .73rem;
+      color: var(--muted);
+      font-family: var(--font-ui);
+    }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── Messages ── */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      scroll-behavior: smooth;
+    }
+    .messages::-webkit-scrollbar { width: 4px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* ── Bubble ── */
+    .bubble-row {
+      display: flex;
+      gap: 12px;
+      animation: slide-up .35s ease both;
+    }
+    @keyframes slide-up {
+      from { opacity:0; transform: translateY(14px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+    .bubble-row.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem;
+      font-family: var(--font-ui);
+      font-weight: 700;
+    }
+    .avatar.ai {
+      background: rgba(200,240,74,.12);
+      border: 1px solid rgba(200,240,74,.3);
+      color: var(--accent);
+    }
+    .avatar.user {
+      background: rgba(74,240,200,.12);
+      border: 1px solid rgba(74,240,200,.3);
+      color: var(--accent2);
+    }
+
+    .bubble {
+      max-width: 72%;
+      padding: 13px 17px;
+      border-radius: var(--radius);
+      font-size: .92rem;
+      line-height: 1.65;
+      font-weight: 300;
+    }
+    .bubble.ai {
+      background: var(--ai-bg);
+      border: 1px solid var(--border);
+      border-top-left-radius: 4px;
+    }
+    .bubble.user {
+      background: var(--user-bg);
+      border: 1px solid rgba(74,240,200,.15);
+      border-top-right-radius: 4px;
+    }
+
+    .bubble-meta {
+      font-size: .65rem;
+      color: var(--muted);
+      margin-top: 5px;
+      font-family: var(--font-ui);
+      letter-spacing: .04em;
+    }
+
+    /* ── Typing indicator ── */
+    .typing-bubble {
+      display: flex; gap: 5px;
+      align-items: center;
+      padding: 14px 18px;
+    }
+    .typing-bubble span {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: bounce .9s ease-in-out infinite;
+    }
+    .typing-bubble span:nth-child(2) { animation-delay: .15s; }
+    .typing-bubble span:nth-child(3) { animation-delay: .3s; }
+    @keyframes bounce {
+      0%,60%,100% { transform: translateY(0); opacity:.5; }
+      30%          { transform: translateY(-7px); opacity:1; }
+    }
+
+    /* ── Welcome card ── */
+    .welcome {
+      text-align: center;
+      padding: 40px 20px 20px;
+      animation: slide-up .5s ease both;
+    }
+    .welcome .big-icon {
+      font-size: 2.8rem; margin-bottom: 14px;
+    }
+    .welcome h2 {
+      font-family: var(--font-ui);
+      font-size: 1.7rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .welcome h2 span { color: var(--accent); }
+    .welcome p {
+      color: var(--muted);
+      font-size: .9rem;
+      line-height: 1.7;
+      max-width: 400px;
+      margin: 0 auto 24px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      justify-content: center;
+    }
+    .chip {
+      padding: 7px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: .8rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .2s;
+      background: var(--surface);
+      font-family: var(--font-ui);
+    }
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(200,240,74,.06);
+    }
+
+    /* ── Input area ── */
+    .input-area {
+      padding: 16px 20px 22px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .input-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 10px 12px 10px 18px;
+      transition: border-color .2s;
+    }
+    .input-wrap:focus-within {
+      border-color: rgba(200,240,74,.5);
+      box-shadow: 0 0 0 3px rgba(200,240,74,.06);
+    }
+
+    textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: .92rem;
+      font-weight: 300;
+      line-height: 1.5;
+      resize: none;
+      max-height: 140px;
+      min-height: 24px;
+      overflow-y: auto;
+    }
+    textarea::placeholder { color: var(--muted); }
+
+    .send-btn {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: transform .15s, background .2s, opacity .2s;
+    }
+    .send-btn:hover { transform: scale(1.08); }
+    .send-btn:active { transform: scale(.95); }
+    .send-btn:disabled { opacity:.35; cursor: default; transform: none; }
+    .send-btn svg { width: 17px; height: 17px; fill: #0b0c10; }
+
+    .input-hint {
+      font-size: .68rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 10px;
+      font-family: var(--font-ui);
+      letter-spacing: .04em;
+    }
+  </style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- Header -->
+  <header>
+    <div class="logo-ring">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48
+          10-10S17.52 2 12 2zm-1 15v-4H7l5-8v4h4l-5 8z"/>
+      </svg>
+    </div>
+    <div class="header-info">
+      <h1>NOVA</h1>
+      <p>Neural Omni Virtual Assistant</p>
+    </div>
+    <div class="status-dot">
+      <span class="dot"></span> Online
+    </div>
+  </header>
+
+  <!-- Messages -->
+  <div class="messages" id="messages">
+    <div class="welcome" id="welcome">
+      <div class="big-icon">✦</div>
+      <h2>Hello, I'm <span>NOVA</span></h2>
+      <p>Your intelligent AI assistant. Ask me anything — from coding help to creative ideas, analysis to casual conversation.</p>
+      <div class="chips">
+        <div class="chip" onclick="sendChip(this)">✍️ Write me a poem</div>
+        <div class="chip" onclick="sendChip(this)">💡 Give me a business idea</div>
+        <div class="chip" onclick="sendChip(this)">🧠 Explain quantum computing</div>
+        <div class="chip" onclick="sendChip(this)">🌍 Fun fact about space</div>
+        <div class="chip" onclick="sendChip(this)">🎯 Tips to stay productive</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="input-area">
+    <div class="input-wrap">
+      <textarea id="userInput" placeholder="Message NOVA…" rows="1"
+        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
+        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+    <p class="input-hint">Enter to send · Shift+Enter for new line</p>
+  </div>
+</div>
+
+<script>
+  const messagesEl = document.getElementById('messages');
+  const inputEl    = document.getElementById('userInput');
+  const sendBtn    = document.getElementById('sendBtn');
+
+  let conversationHistory = [];
+
+  // ── Enable / disable send button ──
+  inputEl.addEventListener('input', () => {
+    sendBtn.disabled = !inputEl.value.trim();
+  });
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!sendBtn.disabled) sendMessage();
+    }
+  }
+
+  function sendChip(el) {
+    inputEl.value = el.textContent.replace(/^.\s/, '');
+    sendBtn.disabled = false;
+    sendMessage();
+  }
+
+  function now() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // ── Append a bubble ──
+  function appendBubble(role, text) {
+    // Remove welcome card on first message
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.remove();
+
+    const isUser = role === 'user';
+    const row = document.createElement('div');
+    row.className = `bubble-row ${isUser ? 'user' : 'ai'}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = `avatar ${isUser ? 'user' : 'ai'}`;
+    avatar.textContent = isUser ? 'U' : 'N';
+
+    const col = document.createElement('div');
+    col.style.display = 'flex';
+    col.style.flexDirection = 'column';
+    col.style.alignItems = isUser ? 'flex-end' : 'flex-start';
+
+    const bubble = document.createElement('div');
+    bubble.className = `bubble ${isUser ? 'user' : 'ai'}`;
+    bubble.textContent = text;
+
+    const meta = document.createElement('div');
+    meta.className = 'bubble-meta';
+    meta.textContent = now();
+
+    col.appendChild(bubble);
+    col.appendChild(meta);
+    row.appendChild(avatar);
+    row.appendChild(col);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return bubble;
+  }
+
+  // ── Typing indicator ──
+  function showTyping() {
+    const row = document.createElement('div');
+    row.className = 'bubble-row ai';
+    row.id = 'typing';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar ai';
+    avatar.textContent = 'N';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble ai';
+    bubble.innerHTML = `
+      <div class="typing-bubble">
+        <span></span><span></span><span></span>
+      </div>`;
+
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function hideTyping() {
+    const t = document.getElementById('typing');
+    if (t) t.remove();
+  }
+
+  // ── Main send function ──
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+
+    // Reset input
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    appendBubble('user', text);
+
+    conversationHistory.push({ role: 'user', content: text });
+
+    showTyping();
+
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          system: `You are NOVA (Neural Omni Virtual Assistant), a sharp, friendly, and insightful AI.
+You're conversational, warm, and occasionally witty. Keep responses concise unless depth is needed.
+Avoid markdown formatting — write in plain prose for chat.`,
+          messages: conversationHistory
+        })
+      });
+
+      const data = await response.json();
+
+      hideTyping();
+
+      const reply = data.content?.[0]?.text || "I'm sorry, I couldn't generate a response.";
+
+      conversationHistory.push({ role: 'assistant', content: reply });
+
+      appendBubble('ai', reply);
+
+    } catch (err) {
+      hideTyping();
+      appendBubble('ai', "Hmm, something went wrong on my end. Please try again in a moment.");
+      console.error(err);
+    }
+  }
+</script>
+
+</body>
+</html>
